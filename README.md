@@ -31,3 +31,7 @@ The `db_backup` service creates one PostgreSQL custom-format backup per UTC day 
 To restore a backup into a new environment, copy exactly one PostgreSQL backup into `data/importdb` before starting the stack. Custom-format `.dump` and `.backup` files are supported, including the `.dump` files created by this stack. Plain `.sql` files are also supported.
 
 During startup, `db_restore` waits for PostgreSQL, imports the file, and renames it with an `.imported` suffix after a successful restore. Kanboard and the backup service start only after this check succeeds. If more than one supported import file is present, startup stops rather than choosing one automatically.
+
+## First login
+
+The default user is `admin` with password `admin`. You must change this password as soon as you login.
