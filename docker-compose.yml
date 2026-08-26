@@ -1,0 +1,116 @@
+# Sample docker-compose file to run Kanboard with Postgres
+# More information at https://docs.kanboard.org/v1/admin/docker/
+name: kanboard
+services:
+  caddy:
+    image: docker.io/library/caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?Set DOMAIN_NAME in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+  app:
+    image: docker.io/kanboard/kanboard:latest
+    container_name: kanboard
+    restart: always
+    expose:
+      - "443"
+    volumes:
+     - data:/var/www/app/data
+     - plugins:/var/www/app/plugins
+     - certs:/etc/nginx/ssl
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-kanboard}:${POSTGRES_PASSWORD:-kanboard-secret}@db/${POSTGRES_DB:-kanboard}
+      DB_RUN_MIGRATIONS: ${DB_RUN_MIGRATIONS:-true}
+      PLUGIN_INSTALLER: ${PLUGIN_INSTALLER:-true}
+      MAIL_CONFIGURATION: ${MAIL_CONFIGURATION:-false}
+      MAIL_FROM: ${MAIL_FROM}
+      MAIL_TRANSPORT: ${MAIL_TRANSPORT}
+      MAIL_SMTP_HOSTNAME: ${MAIL_SMTP_HOSTNAME}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT}
+      MAIL_SMTP_USERNAME: ${MAIL_SMTP_USERNAME}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD}
+      MAIL_SMTP_ENCRYPTION: ${MAIL_SMTP_ENCRYPTION}
+      MAIL_SMTP_HELO_NAME: ${MAIL_SMTP_HELO_NAME}
+      MARKDOWN_ESCAPE_HTML: ${MARKDOWN_ESCAPE_HTML:-true}
+      BRUTEFORCE_CAPTCHA: ${BRUTEFORCE_CAPTCHA}
+      BRUTEFORCE_LOCKDOWN: ${BRUTEFORCE_LOCKDOWN}
+      BRUTEFORCE_LOCKDOWN_DURATION: ${BRUTEFORCE_LOCKDOWN_DURATION}
+      HTTP_VERIFY_SSL_CERTIFICATE: ${HTTP_VERIFY_SSL_CERTIFICATE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+      db_restore:
+        condition: service_completed_successfully
+
+  db:
+    image: postgres:latest
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kanboard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kanboard-secret}
+      POSTGRES_DB: ${POSTGRES_DB:-kanboard}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER:-kanboard}"]
+      start_period: 15s
+      interval: 10s
+      timeout: 5s
+
+  db_restore:
+    image: postgres:latest
+    restart: "no"
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-kanboard}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-kanboard-secret}
+      PGDATABASE: ${POSTGRES_DB:-kanboard}
+    volumes:
+      - ./data/importdb:/importdb
+      - ./scripts/restore-db.sh:/scripts/restore-db.sh:ro
+    command: ["sh", "/scripts/restore-db.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db_backup:
+    image: postgres:latest
+    restart: always
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-kanboard}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-kanboard-secret}
+      PGDATABASE: ${POSTGRES_DB:-kanboard}
+    volumes:
+      - ./data/dbbackups:/backups
+      - ./scripts/backup-db.sh:/scripts/backup-db.sh:ro
+    command: ["sh", "/scripts/backup-db.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+      db_restore:
+        condition: service_completed_successfully
+
+volumes:
+  caddy_data:
+    driver: local
+  caddy_config:
+    driver: local
+  data:
+    driver: local
+  plugins:
+    driver: local
+  certs:
+    driver: local
+  db:
+    driver: local

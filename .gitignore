@@ -1,0 +1,9 @@
+.env
+.DS_Store
+data/*
+!data/dbbackups/
+!data/importdb/
+data/dbbackups/*
+data/importdb/*
+!data/dbbackups/.gitkeep
+!data/importdb/.gitkeep

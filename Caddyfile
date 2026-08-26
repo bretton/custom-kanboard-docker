@@ -1,0 +1,7 @@
+{$DOMAIN_NAME} {
+	reverse_proxy https://app:443 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}
